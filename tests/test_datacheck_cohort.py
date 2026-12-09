@@ -230,3 +230,24 @@ class TestFilterIsolation:
         assert set(delivered["error"]) == {"exc_type", "where"}
         assert delivered["error"]["exc_type"] == "AttributeError"
         assert normalised["status"] == "ok" and len(normalised["df"]) > 0
+
+    @pytest.mark.parametrize("null", [np.nan, None])
+    def test_missing_height_value_survives_text_normalisation(self, dc_cfg, null):
+        """A null height value must stay a null: as the text 'None' it fails
+        the float conversion in filter_vitals once a blood pressure row has
+        turned the value column into text."""
+        from decimal import Decimal
+
+        t = pd.Timestamp("2026-01-01 10:00")
+        vitals = pd.DataFrame({
+            "CPR_hash": ["a"] * 4, "PID": [1] * 4, "Registreringstidspunkt": [t] * 4,
+            "Vital_parametre": ["Puls", "BT", "Højde", "Højde"],
+            "Værdi": [Decimal("80"), "120/80", Decimal("68.9"), null],
+            "Værdi_Omregnet": [np.nan] * 4})
+        base = pd.DataFrame({"PID": [1], "CPR_hash": ["a"], "start": [t],
+                             "end": [t + pd.Timedelta("1D")]})
+        with co.side_effect_free_filters(dc_cfg):
+            normalised = co.run_filter("VitaleVaerdier", {"VitaleVaerdier": vitals}, base,
+                                       normalise=True)
+        assert normalised["status"] == "ok"
+        assert {"HR", "SBP", "DBP"} <= set(normalised["df"]["FEATURE"])

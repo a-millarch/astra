@@ -102,8 +102,13 @@ def to_naive_datetime(series: pd.Series) -> pd.Series:
 
 
 def to_text(series: pd.Series) -> pd.Series:
-    """Values as strings, nulls kept as nulls (object dtype)."""
-    return series.astype(str).where(series.notna(), other=None).astype(object)
+    """Values as strings, nulls as NaN (object dtype).
+
+    NaN and not None, as in a table read from CSV: ``filter_vitals`` turns the
+    value column into text with ``astype(str)``, where None becomes the string
+    'None' and then fails the float conversion of height and weight.
+    """
+    return series.astype(str).where(series.notna(), other=np.nan).astype(object)
 
 
 # ============================================================================

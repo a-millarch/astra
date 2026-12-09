@@ -213,6 +213,10 @@ class FakeSparkFrame:
         column, value = [part.strip() for part in condition.split("=")]
         return FakeSparkFrame(self.df[self.df[column] == value.strip("'")])
 
+    @property
+    def columns(self):
+        return list(self.df.columns)
+
     def select(self, *columns):
         return FakeSparkFrame(self.df[list(columns)])
 
@@ -283,7 +287,8 @@ class TestSparkCollector:
              ("rt_icu", "name", "ITAOversigt_Måling"), ("rt_icu", "val", "Værdi"),
              ("cat.sch.rt_adt", "pt", "CPR_hash"), ("cat.sch.rt_adt", "in", "flyt_ind"),
              ("cat.sch.rt_adt", "out", "Flyt_ud"), ("rt_other", "pt", "CPR_hash"),
-             ("rt_lab_a", "name", "BestOrd"), ("rt_lab_b", "name", "BestOrd")],
+             ("rt_lab_a", "name", "BestOrd"), ("rt_lab_b", "name", "BestOrd"),
+             ("rt_other", "n/a", "Seponeringstidspunkt")],        # field not delivered
             columns=["delivery_table", "delivery_field", "astra_field"])
         assert sources_from_mapping(mapping, schema="cat.sch") == {
             "VitaleVaerdier": "cat.sch.rt_vitals", "EWS": "cat.sch.rt_ews",

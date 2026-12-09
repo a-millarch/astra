@@ -161,6 +161,10 @@ def load_historic(cfg: dict, period: Optional[str] = None, cohort_level: str = "
 # Realtime
 # ============================================================================
 
+# delivery_field values that mean "this ASTRA field is not delivered"
+NOT_DELIVERED = frozenset({"", "n/a", "na", "none", "null", "-"})
+
+
 def sources_from_mapping(mapping: Any, schema: Optional[str] = None) -> Dict[str, str]:
     """Work out ``{ASTRA table name: delivery table name}`` from the feed's
     field-mapping table.
@@ -168,7 +172,9 @@ def sources_from_mapping(mapping: Any, schema: Optional[str] = None) -> Dict[str
     A delivery table is assigned to the ASTRA table whose own columns (those
     no other ASTRA table has, e.g. ``Vital_parametre`` or ``BestOrd``) it maps
     most of. ASTRA tables no delivery table maps to are left out, and are then
-    reported as absent. Print the result and check it before use.
+    reported as absent. Rows whose ``delivery_field`` is a placeholder such as
+    ``n/a`` (field not delivered) are ignored. Print the result and check it
+    before use.
 
     Args:
         mapping: the mapping table (Spark or pandas DataFrame) with the
@@ -176,9 +182,13 @@ def sources_from_mapping(mapping: Any, schema: Optional[str] = None) -> Dict[str
         schema: ``catalog.schema`` put in front of delivery table names that
             are stored without one.
     """
+    wanted = [c for c in ("delivery_table", "delivery_field", "astra_field") if c in mapping.columns]
     if hasattr(mapping, "toPandas"):
-        mapping = mapping.select("delivery_table", "astra_field").distinct().toPandas()
+        mapping = mapping.select(*wanted).distinct().toPandas()
     rows = mapping.dropna(subset=["delivery_table", "astra_field"])
+    if "delivery_field" in rows.columns:
+        delivered = ~rows["delivery_field"].astype(str).str.strip().str.casefold().isin(NOT_DELIVERED)
+        rows = rows[delivered & rows["delivery_field"].notna()]
     fields: Dict[str, set] = {}
     for table, field in zip(rows["delivery_table"].astype(str).str.strip(),
                             rows["astra_field"].astype(str).str.strip().str.casefold()):
